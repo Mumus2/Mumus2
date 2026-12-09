@@ -436,3 +436,58 @@ test('splitToday separates a real session done today from the history behind it'
   assert.equal(onlyMarks.doneToday, null)
   assert.equal(onlyMarks.before.length, 1)
 })
+
+// ---------------------------------------------------------------- timed exercises (unidade "seg")
+
+const timed = over => planRow({ exercicio: "Farmer's walk", key: Engine.keyOf("Farmer's walk"), local: 'Ambos', grupo: 'Funcional', unidade: 'seg', inc: 2, repsMin: 30, repsMax: 60, rirAlvo: 0, series: 2, ...over })
+const timedRx = (w, secs, row = timed()) => {
+  const sessions = Engine.sessionsFor([set('2026-12-01', 'Campinas', row.exercicio, w, secs, null, { unidade: 'seg' })], row, 'Campinas', ON)
+  return Engine.nextPrescription(sessions, row, ON)
+}
+
+test('normUnit reads time units as seg', () => {
+  assert.equal(Engine.normUnit('seg'), 'seg')
+  assert.equal(Engine.normUnit('segundos'), 'seg')
+  assert.equal(Engine.unitLabel('seg', 24), 'kg')
+})
+
+test('a timed set inside its range adds 5 seconds at the same load', () => {
+  const rx = timedRx(24, 40)
+  assert.deepEqual([rx.kind, rx.carga, rx.reps], ['hold', 24, 45])
+  assert.match(rx.why, /\+5 s/)
+})
+
+test('a timed set at the top of its range adds load and restarts the time', () => {
+  const rx = timedRx(24, 60)
+  assert.deepEqual([rx.kind, rx.carga, rx.reps], ['up', 26, 30])
+})
+
+test('a timed set below its range keeps the load and aims for the bottom', () => {
+  const rx = timedRx(24, 20)
+  assert.deepEqual([rx.kind, rx.carga, rx.reps], ['hold', 24, 30])
+})
+
+test('timed sessions score by seconds and have no e1RM', () => {
+  const row = timed()
+  const [s] = Engine.sessionsFor([set('2026-12-01', 'Campinas', row.exercicio, 24, 40, null, { unidade: 'seg' })], row, 'Campinas', ON)
+  assert.equal(s.top.est, null)
+  assert.equal(s.top.score, 40)
+})
+
+test('simulate plays timed progressions forward in seconds', () => {
+  const row = timed()
+  const sessions = Engine.sessionsFor([set('2026-12-01', 'Campinas', row.exercicio, 24, 50, null, { unidade: 'seg' })], row, 'Campinas', ON)
+  const sim = Engine.simulate(sessions, row, ON, 3)
+  assert.deepEqual(sim.map(p => [p.carga, p.reps]), [[24, 55], [24, 60], [26, 30]])
+  assert.equal(sim[0].score, 55)
+})
+
+test('bodyweight exercises progress by reps and score by reps', () => {
+  const row = planRow({ exercicio: 'Roda abdominal', key: Engine.keyOf('Roda abdominal'), local: 'Ambos', grupo: 'Core', repsMin: 5, repsMax: 10 })
+  const sessions = Engine.sessionsFor([set('2026-12-01', 'Campinas', 'Roda abdominal', 0, 7)], row, 'Campinas', ON)
+  assert.equal(sessions[0].top.score, 7)
+  const rx = Engine.nextPrescription(sessions, row, ON)
+  assert.deepEqual([rx.carga, rx.reps], [0, 8])
+  const sim = Engine.simulate(sessions, row, ON, 2)
+  assert.deepEqual(sim.map(p => p.reps), [8, 9])
+})

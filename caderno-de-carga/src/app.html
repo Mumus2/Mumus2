@@ -336,7 +336,14 @@ tr:last-child td { border-bottom: 0; }
   function $(id) { return document.getElementById(id) }
   var fmt = E.fmt
   function fmt1(n) { return fmt(Math.round(n * 10) / 10) }
-  function load(n, u) { return n == null ? '—' : fmt(n) + ' ' + E.unitLabel(u, n) }
+  function load(n, u) { return n == null ? '—' : n === 0 ? 'peso corporal' : fmt(n) + ' ' + E.unitLabel(u, n) }
+  function mark(n, reps, u) { return load(n, u) + ' × ' + reps + (u === 'seg' ? ' s' : '') }
+  /** What an exercise's chart follows: 1RM where there is load, else seconds or reps. */
+  function metricOf(m) {
+    if (m.row.unidade === 'seg') return { name: 'Tempo', unit: 's', e1rm: false }
+    var loaded = m.sessions.some(function (s) { return s.top.est != null })
+    return loaded || !m.sessions.length ? { name: '1RM estimado', unit: E.unitLabel(m.row.unidade, 2), e1rm: true } : { name: 'Reps', unit: 'reps', e1rm: false }
+  }
   function dateObj(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12) }
   function fmtDay(iso) { return iso ? dateObj(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '' }
   function fmtDayLong(iso) { return dateObj(iso).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }) }
@@ -635,26 +642,27 @@ tr:last-child td { border-bottom: 0; }
         '<div class="rx"><span class="rx-num">~' + rx.reps + '</span><span class="rx-u">reps · carga a definir (' + esc(u) + ')</span></div></div>' +
         '<span class="pill">Base</span></div><p class="why">' + esc(rx.why) + '</p>'
     }
-    var num = '<span class="rx-num">' + esc(fmt(rx.carga)) + '</span><span class="rx-u">' + esc(E.unitLabel(u, rx.carga)) + '</span>'
+    var num = rx.carga === 0 ? '<span class="rx-u">peso corporal</span>'
+      : '<span class="rx-num">' + esc(fmt(rx.carga)) + '</span><span class="rx-u">' + esc(E.unitLabel(u, rx.carga)) + '</span>'
     var pips = u === 'placas' && rx.carga > 0 && rx.carga <= 24
       ? '<span class="pips" aria-hidden="true">' + new Array(Math.round(rx.carga) + 1).join('<i></i>') + '</span>' : ''
     var rir = S.countRIR && rx.rir > 0 ? '<span class="rx-rir">RIR ' + rx.rir + '</span>' : ''
     var k = KIND[rx.kind] || KIND.hold
     return '<div class="rx-row"><div><div class="rx-k">' + esc(label) + '</div>' +
-      '<div class="rx">' + num + pips + '<span class="rx-x">×</span><span class="rx-num">' + rx.reps + '</span><span class="rx-u">reps</span>' + rir + '</div></div>' +
-      '<span class="pill ' + k[0] + '">' + esc(k[1]) + '</span></div>' +
+      '<div class="rx">' + num + pips + '<span class="rx-x">×</span><span class="rx-num">' + rx.reps + '</span><span class="rx-u">' + E.repsLabel(u) + '</span>' + rir + '</div></div>' +
+      '<span class="pill ' + k[0] + '">' + esc(u === 'seg' && rx.kind === 'hold' ? '+5 s' : k[1]) + '</span></div>' +
       '<p class="why">' + esc(rx.why) + '</p>' +
-      (rx.backoff ? '<p class="backoff">Back-off: <b>' + esc(load(rx.backoff.carga, u)) + ' × ' + rx.backoff.reps + '</b></p>' : '')
+      (rx.backoff ? '<p class="backoff">Back-off: <b>' + esc(mark(rx.backoff.carga, rx.backoff.reps, u)) + '</b></p>' : '')
   }
   function lastLine(m) {
     var u = m.row.unidade, last = m.before[m.before.length - 1]
     if (last) {
       var t = last.top
-      return 'Última: <b>' + esc(load(t.carga, u)) + ' × ' + t.reps + '</b>' +
+      return 'Última: <b>' + esc(mark(t.carga, t.reps, u)) + '</b>' +
         (S.countRIR && t.rir != null ? ' · RIR ' + t.rir : '') + ' · ' + esc(fmtDay(last.date)) +
         (last.baseline ? ' · marca inicial' : '') + (m.row.local === 'Ambos' && last.local !== m.local ? ' · em ' + esc(last.local) : '')
     }
-    if (m.ref) return 'Sem registro em ' + esc(m.local) + '. Em ' + esc(m.ref.local) + ': ' + esc(load(m.ref.top.carga, m.ref.unidade)) + ' × ' + m.ref.top.reps + ' (máquina diferente)'
+    if (m.ref) return 'Sem registro em ' + esc(m.local) + '. Em ' + esc(m.ref.local) + ': ' + esc(mark(m.ref.top.carga, m.ref.top.reps, m.ref.unidade)) + ' (máquina diferente)'
     return 'Sem registro em ' + esc(m.local) + ' ainda'
   }
   function card(m, i) {
@@ -665,7 +673,7 @@ tr:last-child td { border-bottom: 0; }
       var u = r.unidade
       body = '<div class="done"><div class="rx-k">Feito hoje</div>' +
         m.doneToday.sets.map(function (s) {
-          return '<div>Série ' + esc(s.serie == null ? '' : s.serie) + ': <b>' + esc(load(s.carga, u)) + ' × ' + s.reps + '</b>' + (S.countRIR && s.rir != null ? ' · RIR ' + s.rir : '') + '</div>'
+          return '<div>Série ' + esc(s.serie == null ? '' : s.serie) + ': <b>' + esc(mark(s.carga, s.reps, u)) + '</b>' + (S.countRIR && s.rir != null ? ' · RIR ' + s.rir : '') + '</div>'
         }).join('') + '</div>' + rxBlock(m.rxNext, r, 'Próximo treino')
     } else {
       body = rxBlock(m.rx, r, 'Hoje')
@@ -689,8 +697,8 @@ tr:last-child td { border-bottom: 0; }
     return '<form class="log" data-form="serie" data-key="' + esc(r.key) + '" novalidate>' +
       '<div class="fields">' +
       '<label class="fld">Série' + stepper('f-serie', 'serie', f.serie, 'numeric') + '</label>' +
-      '<label class="fld">Carga (' + esc(r.unidade) + ')' + stepper('f-carga', 'carga', f.carga == null ? '' : fmt(f.carga), 'decimal') + '</label>' +
-      '<label class="fld">Reps' + stepper('f-reps', 'reps', f.reps, 'numeric') + '</label>' +
+      '<label class="fld">Carga (' + esc(E.unitLabel(r.unidade, 2)) + ', 0 = peso corporal)' + stepper('f-carga', 'carga', f.carga == null ? '' : fmt(f.carga), 'decimal') + '</label>' +
+      '<label class="fld">' + (r.unidade === 'seg' ? 'Segundos' : 'Reps') + stepper('f-reps', 'reps', f.reps, 'numeric') + '</label>' +
       (S.countRIR ? '<label class="fld">RIR' + stepper('f-rir', 'rir', f.rir == null ? '' : f.rir, 'numeric') + '</label>' : '') +
       '<label class="fld wide">Obs<input id="f-obs" data-field="obs" autocomplete="off" placeholder="opcional" value="' + esc(f.obs || '') + '"></label>' +
       '</div>' + (S.formErr ? '<p class="form-err" role="alert">' + esc(S.formErr) + '</p>' : '') +
@@ -749,8 +757,8 @@ tr:last-child td { border-bottom: 0; }
     return { lo: lo, hi: hi, ticks: ticks }
   }
   function sparkSvg(m) {
-    var hist = m.sessions.map(function (s) { return s.top.est }).filter(function (v) { return v != null })
-    var proj = m.sim.map(function (s) { return s.est })
+    var hist = m.sessions.map(function (s) { return s.top.score }).filter(function (v) { return v != null })
+    var proj = m.sim.map(function (s) { return s.score })
     if (!hist.length || !proj.length) return '<span></span>'
     var all = hist.concat(proj), W = 120, H = 32, pad = 4
     var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all)
@@ -762,7 +770,7 @@ tr:last-child td { border-bottom: 0; }
     var p = [hist.length - 1].concat(proj.map(function (_, j) { return hist.length + j }))
       .map(function (i) { return X(i).toFixed(1) + ',' + Y(all[i]).toFixed(1) }).join(' ')
     var li = hist.length - 1
-    return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="1RM estimado: ' + esc(fmt1(hist[li])) + ', projeção ' + esc(fmt1(proj[proj.length - 1])) + '">' +
+    return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(metricOf(m).name) + ': ' + esc(fmt1(hist[li])) + ', projeção ' + esc(fmt1(proj[proj.length - 1])) + '">' +
       (hist.length > 1 ? '<polyline points="' + h + '" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' : '') +
       '<polyline points="' + p + '" fill="none" stroke="var(--series)" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round" opacity=".8"/>' +
       '<circle cx="' + X(li).toFixed(1) + '" cy="' + Y(hist[li]).toFixed(1) + '" r="3.5" fill="var(--series)" stroke="var(--ring)" stroke-width="2"/></svg>'
@@ -816,17 +824,17 @@ tr:last-child td { border-bottom: 0; }
 
   /** e1RM history (solid) and the rule played forward (dashed, with a widening band). */
   function evoChart(el, m) {
-    var u = m.row.unidade
-    var hist = m.sessions.filter(function (s) { return s.top.est != null })
+    var u = m.row.unidade, mt = metricOf(m)
+    var hist = m.sessions.filter(function (s) { return s.top.score != null })
     var W = Math.max(280, el.clientWidth || 560), H = 230, P = { l: 44, r: 16, t: 16, b: 30 }
     var pts = []
     hist.forEach(function (s) {
-      pts.push({ y: s.top.est, lab: fmtDay(s.date), kind: 'h', value: fmt1(s.top.est) + ' ' + E.unitLabel(u, 2),
-        lines: ['1RM estimado · ' + fmtDay(s.date), 'Melhor série ' + load(s.top.carga, u) + ' × ' + s.top.reps + (S.countRIR && s.top.rir != null ? ' · RIR ' + s.top.rir : '')] })
+      pts.push({ y: s.top.score, lab: fmtDay(s.date), kind: 'h', value: fmt1(s.top.score) + ' ' + mt.unit,
+        lines: [mt.name + ' · ' + fmtDay(s.date), 'Melhor série ' + mark(s.top.carga, s.top.reps, u) + (S.countRIR && s.top.rir != null ? ' · RIR ' + s.top.rir : '')] })
     })
     m.sim.forEach(function (p, j) {
-      pts.push({ y: p.est, lab: '+' + (j + 1), kind: 'p', lo: p.est * (1 - 0.01 * (j + 1)), hi: p.est * (1 + 0.01 * (j + 1)),
-        value: fmt1(p.est) + ' ' + E.unitLabel(u, 2), lines: ['Projeção · ' + (j + 1) + 'ª sessão', 'Alvo ' + load(p.carga, u) + ' × ' + p.reps + (p.rir ? ' · RIR ' + p.rir : '')] })
+      pts.push({ y: p.score, lab: '+' + (j + 1), kind: 'p', lo: p.score * (1 - 0.01 * (j + 1)), hi: p.score * (1 + 0.01 * (j + 1)),
+        value: fmt1(p.score) + ' ' + mt.unit, lines: ['Projeção · ' + (j + 1) + 'ª sessão', 'Alvo ' + mark(p.carga, p.reps, u) + (p.rir ? ' · RIR ' + p.rir : '')] })
     })
     var ys = []
     pts.forEach(function (p) { ys.push(p.y); if (p.lo != null) { ys.push(p.lo); ys.push(p.hi) } })
@@ -835,7 +843,7 @@ tr:last-child td { border-bottom: 0; }
     function X(i) { return n <= 1 ? (P.l + W - P.r) / 2 : P.l + i * (W - P.l - P.r) / (n - 1) }
     function Y(v) { return P.t + (1 - (v - t.lo) / (t.hi - t.lo)) * (H - P.t - P.b) }
     pts.forEach(function (p, i) { p.x = X(i); p.y0 = p.y; p.y = Y(p.y) })
-    var hN = hist.length, s = svgEl(W, H, 'Evolução do 1RM estimado de ' + m.row.exercicio) + gridY(t.ticks, Y, P, W)
+    var hN = hist.length, s = svgEl(W, H, 'Evolução de ' + m.row.exercicio) + gridY(t.ticks, Y, P, W)
     s += '<line x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + (H - P.b) + '" y2="' + (H - P.b) + '" stroke="var(--axis)" stroke-width="1"/>'
     var every = Math.max(1, Math.ceil(n / Math.max(3, Math.floor((W - P.l - P.r) / 52))))
     pts.forEach(function (p, i) {
@@ -926,35 +934,36 @@ tr:last-child td { border-bottom: 0; }
     if (!m.sessions.length) {
       return '<div class="stack"><div class="sec-h"><h2>Evolução</h2><p class="sub">' + esc(S.local) + '</p></div>' + picker +
         '<div class="empty"><strong>Sem registros de ' + esc(cur.row.exercicio) + ' em ' + esc(S.local) + '.</strong>' +
-        (m.ref ? 'Em ' + esc(m.ref.local) + ' a última marca foi ' + esc(load(m.ref.top.carga, m.ref.unidade)) + ' × ' + m.ref.top.reps + ', mas as máquinas são diferentes. ' : '') +
+        (m.ref ? 'Em ' + esc(m.ref.local) + ' a última marca foi ' + esc(mark(m.ref.top.carga, m.ref.top.reps, m.ref.unidade)) + ', mas as máquinas são diferentes. ' : '') +
         'O primeiro treino aqui vira a base do gráfico.</div></div>'
     }
     var last = m.sessions[m.sessions.length - 1]
-    var best = m.sessions.reduce(function (a, s) { return s.top.est != null && (!a || s.top.est > a.top.est) ? s : a }, null)
+    var mt = metricOf(m)
+    var best = m.sessions.reduce(function (a, s) { return s.top.score != null && (!a || s.top.score > a.top.score) ? s : a }, null)
     var st = STATUS[m.status] || STATUS.ok
     var end = m.sim[m.sim.length - 1]
-    var gainPct = end && last.top.est ? Math.round((end.est / last.top.est - 1) * 1000) / 10 : 0
+    var gainPct = end && last.top.score ? Math.round((end.score / last.top.score - 1) * 1000) / 10 : 0
     charts.push({ id: 'ch-evo', draw: function (el) { evoChart(el, m) } })
     var simRows = m.sim.map(function (p) {
-      return '<tr><td>+' + p.step + '</td><td>' + esc(load(p.carga, u)) + ' × ' + p.reps + (p.rir ? ' · RIR ' + p.rir : '') + '</td><td class="num">' + esc(fmt1(p.est)) + '</td></tr>'
+      return '<tr><td>+' + p.step + '</td><td>' + esc(mark(p.carga, p.reps, u)) + (p.rir ? ' · RIR ' + p.rir : '') + '</td><td class="num">' + esc(fmt1(p.score)) + '</td></tr>'
     }).join('')
     var histRows = m.sessions.slice().reverse().map(function (s) {
-      return '<tr><td>' + esc(fmtDay(s.date)) + (s.baseline ? ' <span class="muted">· inicial</span>' : '') + '</td><td>' + esc(load(s.top.carga, u)) + ' × ' + s.top.reps +
-        (S.countRIR && s.top.rir != null ? ' · RIR ' + s.top.rir : '') + '</td><td class="num">' + (s.top.est != null ? esc(fmt1(s.top.est)) : '—') + '</td><td class="num">' + s.sets.length + '</td><td class="num">' + esc(fmt(s.tonnage)) + '</td></tr>'
+      return '<tr><td>' + esc(fmtDay(s.date)) + (s.baseline ? ' <span class="muted">· inicial</span>' : '') + '</td><td>' + esc(mark(s.top.carga, s.top.reps, u)) +
+        (S.countRIR && s.top.rir != null ? ' · RIR ' + s.top.rir : '') + '</td><td class="num">' + (s.top.score != null ? esc(fmt1(s.top.score)) : '—') + '</td><td class="num">' + s.sets.length + '</td><td class="num">' + esc(fmt(s.tonnage)) + '</td></tr>'
     }).join('')
     return '<div class="stack">' +
       '<div class="sec-h"><h2>Evolução</h2><p class="sub">' + esc(S.local) + (cur.row.local === 'Ambos' ? ' + outro local (mesmo equipamento)' : '') + '</p></div>' + picker +
       '<div class="stats">' +
-      '<div class="stat"><div class="l">1RM estimado</div><div class="v">' + esc(fmt1(last.top.est)) + ' <small>' + esc(E.unitLabel(u, 2)) + '</small></div><div class="d">de ' + esc(load(last.top.carga, u)) + ' × ' + last.top.reps + '</div></div>' +
-      '<div class="stat"><div class="l">Melhor marca</div><div class="v">' + esc(fmt1(best.top.est)) + ' <small>' + esc(E.unitLabel(u, 2)) + '</small></div><div class="d">' + esc(fmtDay(best.date)) + '</div></div>' +
-      '<div class="stat"><div class="l">Em 6 sessões</div><div class="v">' + (end ? esc(fmt1(end.est)) + ' <small>' + esc(E.unitLabel(u, 2)) + '</small>' : '—') + '</div><div class="d">' + (end ? '+' + esc(fmt(gainPct)) + '% se bater os alvos' : '') + '</div></div>' +
+      '<div class="stat"><div class="l">' + esc(mt.name) + '</div><div class="v">' + esc(fmt1(last.top.score)) + ' <small>' + esc(mt.unit) + '</small></div><div class="d">de ' + esc(mark(last.top.carga, last.top.reps, u)) + '</div></div>' +
+      '<div class="stat"><div class="l">Melhor marca</div><div class="v">' + esc(fmt1(best.top.score)) + ' <small>' + esc(mt.unit) + '</small></div><div class="d">' + esc(fmtDay(best.date)) + '</div></div>' +
+      '<div class="stat"><div class="l">Em 6 sessões</div><div class="v">' + (end ? esc(fmt1(end.score)) + ' <small>' + esc(mt.unit) + '</small>' : '—') + '</div><div class="d">' + (end ? '+' + esc(fmt(gainPct)) + '% se bater os alvos' : '') + '</div></div>' +
       '<div class="stat"><div class="l">Situação</div><div class="v"><span class="pill ' + st[0] + '">' + st[1] + '</span></div><div class="d">' + plural(m.sessions.length, 'sessão', 'sessões') + '</div></div>' +
       '</div>' +
-      '<section class="panel"><div class="panel-h"><h3>1RM estimado (' + esc(E.unitLabel(u, 2)) + ')</h3><span class="sub">Epley' + (S.countRIR ? ', somando o RIR' : '') + '</span></div>' +
+      '<section class="panel"><div class="panel-h"><h3>' + esc(mt.name) + ' (' + esc(mt.unit) + ')</h3><span class="sub">' + (mt.e1rm ? 'Epley' + (S.countRIR ? ', somando o RIR' : '') : 'melhor série do dia') + '</span></div>' +
       '<div class="chart" id="ch-evo"></div>' +
       '<div class="legend"><span class="key"><i></i>Histórico</span><span class="key"><i class="dash"></i>Projeção se bater os alvos</span><span class="key"><i class="band"></i>±1% por sessão</span></div></section>' +
-      '<div class="tbl"><table><caption>Próximas sessões</caption><thead><tr><th>Sessão</th><th>Alvo</th><th class="num">1RM est.</th></tr></thead><tbody>' + simRows + '</tbody></table></div>' +
-      '<div class="tbl"><table><caption>Histórico</caption><thead><tr><th>Data</th><th>Melhor série</th><th class="num">1RM est.</th><th class="num">Séries</th><th class="num">Volume</th></tr></thead><tbody>' + histRows + '</tbody></table></div>' +
+      '<div class="tbl"><table><caption>Próximas sessões</caption><thead><tr><th>Sessão</th><th>Alvo</th><th class="num">' + (mt.e1rm ? '1RM est.' : esc(mt.name)) + '</th></tr></thead><tbody>' + simRows + '</tbody></table></div>' +
+      '<div class="tbl"><table><caption>Histórico</caption><thead><tr><th>Data</th><th>Melhor série</th><th class="num">' + (mt.e1rm ? '1RM est.' : esc(mt.name)) + '</th><th class="num">Séries</th><th class="num">Volume</th></tr></thead><tbody>' + histRows + '</tbody></table></div>' +
       '</div>'
   }
 
@@ -1100,7 +1109,7 @@ tr:last-child td { border-bottom: 0; }
     S.form = { key: key, serie: serie || 1, carga: carga, reps: reps, rir: rir, obs: obs }
     if (S.formErr) { renderView(); return }
     var values = [serial(), S.local, S.treino, row.exercicio, serie || 1, carga, row.unidade, Math.round(reps), rir == null ? '' : rir, obs]
-    var ok = await appendRow('registros', values, 'Série ' + (serie || 1) + ' salva: ' + row.exercicio + ', ' + load(carga, row.unidade) + ' × ' + Math.round(reps))
+    var ok = await appendRow('registros', values, 'Série ' + (serie || 1) + ' salva: ' + row.exercicio + ', ' + mark(carga, Math.round(reps), row.unidade))
     if (ok) { openForm(key); renderView() }
   }
   async function submitMeal() {

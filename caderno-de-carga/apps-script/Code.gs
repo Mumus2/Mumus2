@@ -101,7 +101,7 @@ function registrarSerie_(p) {
     rir == null ? '' : rir, p.obs ? String(p.obs) : 'via Atalhos'
   ])
   return 'Ok: série ' + serie + ' de ' + nome + ' salva, ' + Engine.fmt(carga) + ' ' +
-    Engine.unitLabel(unidade, carga) + ' × ' + Math.round(reps) + ' em ' + local + '.'
+    Engine.unitLabel(unidade, carga) + ' × ' + Math.round(reps) + (unidade === 'seg' ? ' s' : '') + ' em ' + local + '.'
 }
 
 function registrarRefeicao_(p) {
@@ -137,7 +137,7 @@ function resumoProximo_(p) {
     var antes = Engine.splitToday(Engine.sessionsFor(d.sets, r, local, opts), d.hoje).before
     var rx = Engine.nextPrescription(antes, r, opts)
     if (rx.carga == null) return (i + 1) + '. ' + r.exercicio + ': carga a definir, umas ' + rx.reps + ' repetições.'
-    return (i + 1) + '. ' + r.exercicio + ': ' + falarCarga_(rx.carga, r.unidade) + ', ' + rx.reps + ' repetições' +
+    return (i + 1) + '. ' + r.exercicio + ': ' + falarCarga_(rx.carga, r.unidade) + ', ' + rx.reps + (r.unidade === 'seg' ? ' segundos' : ' repetições') +
       (contarRir && rx.rir > 0 ? ', deixando ' + rx.rir + ' na reserva' : '') + '.'
   })
   return treino + ' em ' + local + '. ' + partes.join(' ')
@@ -210,6 +210,7 @@ function acharExercicio_(plan, nome, local) {
   return null
 }
 function falarCarga_(n, u) {
+  if (n === 0) return 'peso corporal'
   var num = Engine.fmt(n)
   if (u === 'placas') return num + (n === 1 ? ' placa' : ' placas')
   if (u === 'kg/lado') return num + ' quilos por lado'

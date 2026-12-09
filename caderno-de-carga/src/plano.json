@@ -50,5 +50,9 @@
   ["Lower B", 5, "Cadeira flexora sentada", "Campinas", "Posterior", "placas", 1, 5, 8, 0, 2, "unidade estimada"],
   ["Lower B", 5, "Cadeira flexora sentada", "SJC", "Posterior", "kg", 5, 5, 8, 0, 2, ""],
   ["Lower B", 6, "Hip thrust", "Campinas", "Glúteos", "kg", 5, 5, 8, 0, 2, "unidade estimada"],
-  ["Lower B", 6, "Hip thrust", "SJC", "Glúteos", "kg", 5, 5, 8, 0, 2, ""]
+  ["Lower B", 6, "Hip thrust", "SJC", "Glúteos", "kg", 5, 5, 8, 0, 2, ""],
+  ["Upper A", 8, "Farmer's walk", "Ambos", "Funcional", "seg", 2, 30, 60, 0, 2, "um halter em cada mão; Reps = segundos"],
+  ["Lower A", 8, "Extensão lombar 45° com peso", "Ambos", "Core", "kg", 2.5, 8, 12, 1, 2, "anilha ou halter abraçado"],
+  ["Upper B", 9, "Roda abdominal", "Ambos", "Core", "kg", 2.5, 5, 10, 1, 2, "carga 0 = peso corporal"],
+  ["Lower B", 7, "Suitcase carry", "Ambos", "Funcional", "seg", 2, 30, 45, 0, 2, "um halter, cada lado; Reps = segundos por lado"]
 ]

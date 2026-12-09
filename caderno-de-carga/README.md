@@ -42,7 +42,7 @@ Exemplo: 40 kg × 10 com RIR 3 e faixa 5–8 dá `R = 13` e 1RM ≈ 57,3 kg. A s
 |---|---|
 | `src/engine.js` | Motor: leitura da planilha (pt-BR), sessões, 1RM, sugestão, projeção, volume, diário |
 | `src/app.html` | Página do painel (sem `<html>`/`<body>`; o claude.ai monta o resto) |
-| `src/plano.json` | Plano padrão por treino e local, sem cargas |
+| `src/plano.json` | Plano padrão por treino e local, sem cargas (inclui core e funcionais: Farmer's walk, extensão lombar, roda abdominal, suitcase carry) |
 | `scripts/build.mjs` | Injeta o motor, o ID da planilha e o instantâneo inicial na página; gera `apps-script/Engine.gs` |
 | `apps-script/Code.gs` | Ponte para Atalhos e Siri (água, série, refeição, próximo treino) |
 | `docs/IOS.md` | Passo a passo do iPhone |
@@ -75,3 +75,8 @@ Cada marca é `[local, treino, exercício, carga, unidade, reps, RIR, nota]`. El
 ## Licença
 
 AGPL-3.0-or-later. Derivado do openGym, © 2026 Duarte Santos, na versão de alexpcosta/opengym.
+
+## Exercícios por tempo e peso corporal
+
+- **Unidade `seg`** (Farmer's walk, suitcase carry): a carga vai em kg e a coluna Reps guarda os segundos. Dentro da faixa a sugestão soma +5 s; no topo da faixa, sobe a carga e volta ao início da faixa. O gráfico de Evolução mostra o tempo.
+- **Carga 0** (roda abdominal): peso corporal. A sugestão sobe as reps e o gráfico mostra as reps.

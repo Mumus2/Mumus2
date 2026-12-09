@@ -159,6 +159,7 @@
     var k = keyOf(v)
     if (!k) return null
     if (/^pl/.test(k)) return 'placas'
+    if (/^(seg|s$|segundo|tempo)/.test(k)) return 'seg'
     if (/lado|side/.test(k)) return 'kg/lado'
     if (/^(kg|quilo|kilo)/.test(k)) return 'kg'
     return null
@@ -289,7 +290,11 @@
   function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)) }
   /** pt-BR number for copy: 2.5 → "2,5". */
   function fmt(n) { return String(round2(n)).replace('.', ',') }
-  function unitLabel(u, n) { return u === 'placas' ? (n === 1 ? 'placa' : 'placas') : u }
+  /** Load label. Timed exercises ("seg") carry their load in kg; the time sits in Reps. */
+  function unitLabel(u, n) { return u === 'placas' ? (n === 1 ? 'placa' : 'placas') : u === 'seg' ? 'kg' : u }
+  /** What the Reps column counts for this unit. */
+  function repsLabel(u) { return u === 'seg' ? 's' : 'reps' }
+  var TIME_STEP = 5
   function plus(n, u) { return '+' + fmt(n) + ' ' + unitLabel(u, n) }
   function todayISO() { var d = new Date(); return isoOf(d.getFullYear(), d.getMonth() + 1, d.getDate()) }
   function addDays(iso, n) { return fromSerial(toSerial(iso) + n) }
@@ -333,7 +338,19 @@
   function betterTop(a, b) {
     if (a.est != null && b.est != null) return a.est > b.est
     if (a.est != null || b.est != null) return a.est != null
-    return a.reps > b.reps
+    return a.carga !== b.carga ? a.carga > b.carga : a.reps > b.reps
+  }
+
+  /**
+   * One set reduced to what progression needs. `score` is what the charts follow: the e1RM
+   * where there is one; seconds for timed work and reps for bodyweight work otherwise.
+   */
+  function topOf(carga, reps, rir, unidade, countRIR) {
+    var e = unidade === 'seg' ? null : e1rm(carga, reps, rir, countRIR)
+    return {
+      carga: carga, reps: reps, rir: rir, R: e ? e.R : reps, est: e ? e.est : null,
+      reliable: e ? e.reliable : true, score: e ? e.est : reps
+    }
   }
 
   /**
@@ -352,11 +369,8 @@
     var out = order.map(function (k) {
       var g = by[k], top = null, tonnage = 0, hard = 0
       g.sets.forEach(function (s) {
-        var e = e1rm(s.carga, s.reps, s.rir, countRIR)
-        var cand = {
-          carga: s.carga, reps: s.reps, rir: s.rir, row: s.row,
-          R: e ? e.R : s.reps, est: e ? e.est : null, reliable: e ? e.reliable : true
-        }
+        var cand = topOf(s.carga, s.reps, s.rir, row.unidade, countRIR)
+        cand.row = s.row
         if (!top || betterTop(cand, top)) top = cand
         tonnage += s.carga * s.reps
         if (isHard(s, countRIR)) hard++
@@ -400,7 +414,7 @@
 
   function rx(kind, carga, reps, rir, row, why, jumpPct) {
     var out = { kind: kind, carga: carga, reps: reps, rir: rir, why: why, jumpPct: jumpPct || 0, backoff: null }
-    if (row.series >= 2 && carga > 0 && kind !== 'first' && kind !== 'deload') {
+    if (row.series >= 2 && carga > 0 && row.unidade !== 'seg' && kind !== 'first' && kind !== 'deload') {
       var cut = Math.max(1, Math.round(carga * DELOAD / row.inc))
       out.backoff = { carga: round2(Math.max(row.inc, carga - cut * row.inc)), reps: Math.min(reps + 2, row.repsMax + 2) }
     }
@@ -424,6 +438,12 @@
     var W = last.carga, R = last.R
     // a target RIR only makes sense where RIR is being logged
     var t = countRIR && last.rir != null ? (row.rirAlvo || 0) : 0
+    if (u === 'seg') {
+      // timed work: +5 s per session inside the range; at the top, more load and back to the start
+      if (R >= max) return rx('up', round2(W + inc), min, 0, row, 'Chegou a ' + max + ' s → +' + fmt(inc) + ' kg e volte para ' + min + ' s.')
+      if (R >= min) return rx('hold', W, Math.min(R + TIME_STEP, max), 0, row, 'Dentro da faixa: mesma carga, +' + TIME_STEP + ' s.')
+      return rx('hold', W, min, 0, row, 'Abaixo da faixa (' + R + ' s): mesma carga, busque ' + min + ' s.')
+    }
     if (!(W > 0)) return rx('reps', 0, R + 1, t, row, 'Sem carga externa: busque ' + (R + 1) + ' reps.')
 
     if (R >= max) {
@@ -483,12 +503,11 @@
     var logsRir = countRIR && virt.length > 0 && virt[virt.length - 1].top.rir != null
     for (var i = 1; i <= (n || 6); i++) {
       var r = nextPrescription(virt, row, { countRIR: countRIR, gain: g })
-      if (r.kind === 'first' || !(r.carga > 0)) break
+      if (r.kind === 'first' || r.carga == null) break
       var rir = logsRir ? r.rir : null
-      var e = e1rm(r.carga, r.reps, rir, countRIR)
-      virt.push({ date: null, local: row.local, sets: [], virtual: true,
-        top: { carga: r.carga, reps: r.reps, rir: rir, R: e.R, est: e.est, reliable: e.reliable } })
-      out.push({ step: i, kind: r.kind, carga: r.carga, reps: r.reps, rir: rir, est: e.est })
+      var top = topOf(r.carga, r.reps, rir, row.unidade, countRIR)
+      virt.push({ date: null, local: row.local, sets: [], virtual: true, top: top })
+      out.push({ step: i, kind: r.kind, carga: r.carga, reps: r.reps, rir: rir, est: top.est, score: top.score })
     }
     return out
   }
@@ -497,10 +516,10 @@
     if (!sessions || sessions.length < 2) return 'new'
     var last = sessions[sessions.length - 1].top, best = -Infinity
     for (var i = 0; i < sessions.length - 1; i++) {
-      var e = sessions[i].top.est
+      var e = sessions[i].top.score
       if (e != null && e > best) best = e
     }
-    if (last.est != null && last.est > best) return 'pr'
+    if (last.score != null && last.score > best) return 'pr'
     return stallCount(sessions) >= 2 ? 'stalled' : 'ok'
   }
 
@@ -580,6 +599,6 @@
     trendGain: trendGain, nextPrescription: nextPrescription, simulate: simulate, status: status,
     workoutRows: workoutRows, splitToday: splitToday,
     nextWorkout: nextWorkout, weeklyVolume: weeklyVolume, dailyDiary: dailyDiary,
-    fmt: fmt, unitLabel: unitLabel, todayISO: todayISO, addDays: addDays, mondayOf: mondayOf
+    fmt: fmt, unitLabel: unitLabel, repsLabel: repsLabel, todayISO: todayISO, addDays: addDays, mondayOf: mondayOf
   }
 })

@@ -104,3 +104,14 @@ test('Engine.gs is the current src/engine.js (run the build after changing the e
   const gs = readFileSync(root + 'apps-script/Engine.gs', 'utf8')
   assert.ok(gs.endsWith(readFileSync(root + 'src/engine.js', 'utf8')))
 })
+
+test('Siri says seconds for timed exercises and "peso corporal" for bodyweight ones', () => {
+  const { ctx } = sandbox({ registros: [
+    [new Date(2026, 11, 1), 'Campinas', 'Upper A', "Farmer's walk", 1, 24, 'seg', 40, '', ''],
+    [new Date(2026, 11, 2), 'Campinas', 'Upper B', 'Roda abdominal', 1, 0, 'kg', 7, '', '']
+  ] })
+  const a = get(ctx, { token: 'segredo', acao: 'proximo', local: 'Campinas', treino: 'Upper A' })
+  assert.match(a, /Farmer's walk: 24 quilos, 45 segundos/)
+  const b = get(ctx, { token: 'segredo', acao: 'proximo', local: 'Campinas', treino: 'Upper B' })
+  assert.match(b, /Roda abdominal: peso corporal, 8 repetições/)
+})
