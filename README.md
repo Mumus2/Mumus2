@@ -4,7 +4,9 @@ Cybersecurity student at PUC-Campinas (Brazil), 4th semester.
 Focused on **vulnerability research** and **ethical hacking**.
 
 **Languages:** C, C++, x86 Assembly (basic)
+
 **Currently studying:** Linux, ethical hacking and AI
+
 **Looking for:** internships and open source programs
 
 Resume: https://drive.proton.me/urls/DEGY2H7AP8#DLbHcQM1IGez · Contact: luca.orsoni@pm.me
